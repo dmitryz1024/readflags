@@ -1,0 +1,11 @@
+/archtecture.md
+/tasks.md
+/agents.md
+.env
+.venv/
+.uv-cache/
+__pycache__/
+.pytest_cache/
+*.py[cod]
+readflags.db
+readflags.db-*

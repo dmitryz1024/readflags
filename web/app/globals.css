@@ -1,0 +1,88 @@
+@import "tailwindcss";
+
+:root {
+  --ink: #271f38;
+  --muted: #625972;
+  --accent: #6141a0;
+  --line: #e4dcef;
+}
+
+body {
+  min-height: 100vh;
+  background: radial-gradient(ellipse at 50% 0%, #eee6fa, #faf8fd 38rem);
+  color: var(--ink);
+  font-family: "Manrope Variable", system-ui, sans-serif;
+}
+
+button { cursor: pointer; }
+button:disabled { cursor: default; opacity: 0.6; }
+a, button, input, textarea { outline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--accent); }
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 5.5rem;
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: -0.05em;
+}
+
+.brand span {
+  width: 0.85rem;
+  height: 1.12rem;
+  background: var(--accent);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%);
+  transform: rotate(-12deg);
+}
+
+@layer components {
+  .panel {
+    border: 1px solid var(--line);
+    border-radius: 1.35rem;
+    background: #fff;
+  }
+
+  .button {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    padding: 0.55rem 1rem;
+    border-radius: 0.75rem;
+    background: #f0e9fa;
+    color: #4b3280;
+    font-weight: 750;
+  }
+}
+
+.button:hover:enabled, a.button:hover { background: #e6daf7; }
+.button.primary { background: var(--accent); color: #fff; }
+.button.primary:hover:enabled { background: #513489; }
+
+.field {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: #fbf9fe;
+  padding: 0.65rem 0.8rem;
+}
+
+.field::placeholder { color: var(--muted); }
+
+.subscribe-dialog {
+  position: fixed;
+  inset: 0;
+  width: min(27rem, calc(100% - 2rem));
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 1.5rem;
+  color: var(--ink);
+}
+
+.subscribe-dialog::backdrop { background: rgb(39 31 56 / 48%); }

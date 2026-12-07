@@ -1,0 +1,19 @@
+name: read-flags
+services:
+  web:
+    build:
+      context: ./web
+      args:
+        NEXT_PUBLIC_USE_MOCKS: "${NEXT_PUBLIC_USE_MOCKS:-true}"
+        NEXT_PUBLIC_API_URL: "${NEXT_PUBLIC_API_URL:-}"
+        NEXT_PUBLIC_PRIVACY_EMAIL: "${NEXT_PUBLIC_PRIVACY_EMAIL:-}"
+    ports:
+      - "${READ_FLAGS_BIND_IP:-127.0.0.1}:3000:3000"
+
+  api:
+    profiles: [integration]
+    build: ./api
+    environment:
+      GIGACHAT_CREDENTIALS: "${GIGACHAT_CREDENTIALS:-}"
+    ports:
+      - "${READ_FLAGS_BIND_IP:-127.0.0.1}:8000:8000"

@@ -4,16 +4,28 @@ services:
     build:
       context: ./web
       args:
-        NEXT_PUBLIC_USE_MOCKS: "${NEXT_PUBLIC_USE_MOCKS:-true}"
-        NEXT_PUBLIC_API_URL: "${NEXT_PUBLIC_API_URL:-}"
+        NEXT_PUBLIC_USE_MOCKS: "${NEXT_PUBLIC_USE_MOCKS:-false}"
+        NEXT_PUBLIC_API_URL: "${NEXT_PUBLIC_API_URL:-http://127.0.0.1:8000}"
         NEXT_PUBLIC_PRIVACY_EMAIL: "${NEXT_PUBLIC_PRIVACY_EMAIL:-}"
     ports:
       - "${READ_FLAGS_BIND_IP:-127.0.0.1}:3000:3000"
 
   api:
-    profiles: [integration]
     build: ./api
     environment:
       GIGACHAT_CREDENTIALS: "${GIGACHAT_CREDENTIALS:-}"
+      GIGACHAT_BASE_URL: "${GIGACHAT_BASE_URL:-}"
+      GIGACHAT_MODEL: "${GIGACHAT_MODEL:-}"
+      GIGACHAT_FAST_MODEL: "${GIGACHAT_FAST_MODEL:-}"
+      GIGACHAT_FAST_BASE_URL: "${GIGACHAT_FAST_BASE_URL:-}"
+      GIGACHAT_SCOPE: "${GIGACHAT_SCOPE:-GIGACHAT_API_PERS}"
+      FRONTEND_ORIGIN: "${FRONTEND_ORIGIN:-http://localhost:3000,http://127.0.0.1:3000}"
+      READFLAGS_DB: /var/lib/readflags/readflags.db
+    volumes:
+      - readflags_db:/var/lib/readflags
+      - ./api/data:/app/data:ro
     ports:
       - "${READ_FLAGS_BIND_IP:-127.0.0.1}:8000:8000"
+
+volumes:
+  readflags_db:

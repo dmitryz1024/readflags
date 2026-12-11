@@ -2,6 +2,8 @@
 /tasks.md
 /agents.md
 .env
+.env.*
+!.env.example
 .venv/
 .uv-cache/
 __pycache__/
@@ -9,3 +11,9 @@ __pycache__/
 *.py[cod]
 readflags.db
 readflags.db-*
+books.json.lock
+.DS_Store
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo

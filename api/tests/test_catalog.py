@@ -2,6 +2,7 @@ import json
 import re
 from pathlib import Path
 
+from app.catalog import CatalogBook
 
 CATALOG = Path(__file__).resolve().parents[1] / "data" / "books.json"
 
@@ -14,10 +15,8 @@ def test_source_catalog():
     ids = set()
     works = set()
     for book in books:
-        for field in ("id", "title", "author", "source_annotation"):
-            value = book.get(field)
-            assert isinstance(value, str) and value.strip(), (book.get("id"), field)
-        assert isinstance(book.get("verified"), bool), book["id"]
+        CatalogBook.model_validate(book)
+        assert all(book[field].strip() for field in ("id", "title", "author", "source_annotation"))
         assert book["id"] not in ids, book["id"]
         ids.add(book["id"])
 

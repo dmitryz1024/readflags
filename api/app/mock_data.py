@@ -1,16 +1,7 @@
 """Фиксированные карточки и пример статистики для подключения клиента на Д1."""
 
-from urllib.parse import quote
-
-from .models import BookCard, BookLink, Stats
-
-
-def search_links(title: str, author: str) -> list[BookLink]:
-    query = quote(f"{title} {author}")
-    return [
-        BookLink(name="Литрес", url=f"https://www.litres.ru/search/?q={query}"),
-        BookLink(name="НЭБ", url=f"https://rusneb.ru/search/?q={query}"),
-    ]
+from .links import search_links
+from .models import BookCard, Stats
 
 
 def card(book_id: str, title: str, author: str, tags: list[str], summary: str, why: str) -> BookCard:

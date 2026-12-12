@@ -104,6 +104,25 @@ def test_valid_sdk_response_and_independent_bans(monkeypatch):
     assert calls[1]["messages"][1]["content"] == "Приключения без жестокости, до 200 страниц"
 
 
+def test_profile_fields_next_to_target_are_moved_inside(monkeypatch):
+    """Реальный ответ GigaChat на «без войны»: запрет лежит рядом с target, а не внутри."""
+    content = json.dumps({
+        "target": {"tension": 1, "pace": 2},
+        "excluded_warnings": ["war"],
+        "understood_as": "Тихая спокойная книга без войны",
+    }, ensure_ascii=False)
+    fake_sdk(monkeypatch, content)
+    target, understood, fallback = resolve("Тревожно, хочу что-то тихое без войны")
+    assert fallback is False
+    assert understood == "Тихая спокойная книга без войны"
+    assert target.tension == 1 and target.excluded_warnings == ["war"]
+
+
+def test_unknown_top_level_field_still_falls_back(monkeypatch):
+    fake_sdk(monkeypatch, '{"target":{"pace":4},"understood_as":"Быстро","mood":"x"}')
+    assert resolve("Хочу приключений")[2] is True
+
+
 @pytest.mark.parametrize("content", [
     "не JSON", "[]", '{"target":{"pace":9},"understood_as":"Быстро"}',
     '{"target":{"pace":true},"understood_as":"Быстро"}',

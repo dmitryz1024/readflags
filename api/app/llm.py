@@ -268,7 +268,14 @@ async def _parse_text(text: str, client) -> ParsedText:
     content = (response.choices[0].message.content or "").strip() if response.choices else ""
     if content.startswith("```") and content.endswith("```"):
         content = content.partition("\n")[2][:-3].strip()
-    return ParsedText.model_validate_json(content)
+    data = json.loads(content)
+    if isinstance(data, dict) and isinstance(data.get("target", {}), dict):
+        # Модель иногда кладёт запреты рядом с target («без войны» → excluded_warnings
+        # на верхнем уровне). Переносим известные поля профиля внутрь, остальное
+        # по-прежнему отсекает строгая схема.
+        stray = {key: data.pop(key) for key in list(data) if key in TargetProfile.model_fields}
+        data["target"] = {**stray, **data.get("target", {})}
+    return ParsedText.model_validate(data)
 
 
 async def resolve_text(text: str, client) -> tuple[TargetProfile, str, bool]:

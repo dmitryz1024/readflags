@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { getStats, type Stats } from "../../lib/api";
 
 const totals = [
-  ["visitors", "Посетители"],
-  ["recommendations", "Подборки"],
-  ["waitlist", "Почты в листе ожидания"],
+  ["visitors", "посетителей"],
+  ["recommendations", "подборок"],
+  ["waitlist", "почт в листе ожидания"],
 ] as const;
 
 const goals = [
@@ -16,6 +16,11 @@ const goals = [
 ] as const;
 
 const numberFormat = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 1 });
+
+/** Шкала до двойной цели (но не больше 100 %): цель 5 % иначе не видна с последнего ряда. */
+function scaleFor(target: number): number {
+  return Math.min(100, target * 2);
+}
 
 export default function StatsPage() {
   const [stats, setStats] = useState<Stats>();
@@ -52,36 +57,57 @@ export default function StatsPage() {
   }, []);
 
   return (
-    <section className="mx-auto max-w-3xl" aria-labelledby="stats-title">
-      <h1 id="stats-title" className="mb-6 text-3xl font-extrabold tracking-tight sm:text-5xl">Статистика</h1>
+    <section className="stats" aria-labelledby="stats-title">
+      <header className="stats-head">
+        <h1 id="stats-title">Статистика</h1>
+        <p className="muted">Обновляется каждые 10 секунд</p>
+      </header>
       {failed && (
-        <p role="alert" className="mb-4">
+        <p role="alert" className="notice">
           {stats
             ? "Не получилось обновить статистику. Пока показываем последние полученные данные."
-            : "Не получилось загрузить статистику. Попробуем ещё раз."}
+            : "Не получилось загрузить статистику. Попробуем ещё раз через 10 секунд."}
         </p>
       )}
       {!stats && !failed && <p role="status">Загружаем статистику…</p>}
       {stats && (
         <>
-          <dl className="grid gap-3 sm:grid-cols-3">
+          <dl className="totals">
             {totals.map(([key, label]) => (
-              <div key={key} className="panel p-5">
-                <dt className="text-sm font-bold text-(--muted)">{label}</dt>
-                <dd className="mt-1 text-4xl font-extrabold tabular-nums">{numberFormat.format(stats[key])}</dd>
+              <div key={key}>
+                <dt>{label}</dt>
+                <dd>{numberFormat.format(stats[key])}</dd>
               </div>
             ))}
           </dl>
-          <dl className="mt-4 grid gap-3 sm:grid-cols-3">
+
+          <h2 className="sr-only">Цели KR</h2>
+          <dl className="goals">
             {goals.map(([key, label, target], index) => {
-              const achieved = stats[key] >= target;
-              const value = numberFormat.format(stats[key]);
-              const roundedToGoal = !achieved && value === numberFormat.format(target);
+              const value = stats[key];
+              const achieved = value >= target;
+              const shown = numberFormat.format(value);
+              const roundedToGoal = !achieved && shown === numberFormat.format(target);
+              const scale = scaleFor(target);
+              const fill = Math.min(value, scale) / scale;
+              const rawGap = Math.max(0, target - value);
+              const gap = numberFormat.format(rawGap) === "0" ? "меньше 0,1" : numberFormat.format(rawGap);
               return (
-                <div key={key} className={achieved ? "panel bg-green-100 p-5 text-green-950" : "panel bg-gray-100 p-5"}>
-                  <dt className="text-sm font-bold">KR {index + 1} · {label}</dt>
-                  <dd className="mt-1 text-3xl font-extrabold tabular-nums">{roundedToGoal ? `<${value}%` : `${value}%`}</dd>
-                  <dd className="mt-1 text-sm">Цель {target}% · {achieved ? "достигнута" : "пока не достигнута"}</dd>
+                <div key={key} className={achieved ? "goal done" : "goal"}>
+                  <dt>
+                    <span className="goal-kr">KR {index + 1}.</span> {label}
+                  </dt>
+                  <dd className="goal-value">{roundedToGoal ? `<${shown}` : shown}<span>%</span></dd>
+                  <dd className="goal-bar" style={{ "--fill": fill, "--goal": target / scale } as CSSProperties}>
+                    <span className="goal-track" aria-hidden="true">
+                      <span className="goal-fill" />
+                      <span className="goal-flag"><span>цель {target} %</span></span>
+                    </span>
+                    <span className="goal-scale" aria-hidden="true"><span>0</span><span>{scale} %</span></span>
+                  </dd>
+                  <dd className="goal-status">
+                    {achieved ? `Цель ${target} % достигнута` : `До цели ${target} % не хватает ${gap} п. п.`}
+                  </dd>
                 </div>
               );
             })}

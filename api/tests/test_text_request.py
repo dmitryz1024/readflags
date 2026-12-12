@@ -127,6 +127,39 @@ def test_network_failure_falls_back(monkeypatch):
     assert resolve("Хочу подумать")[2] is True
 
 
+@pytest.mark.parametrize("error", [RuntimeError("sdk"), AttributeError("message"), KeyError("choices")])
+def test_unexpected_sdk_error_falls_back(monkeypatch, error):
+    async def broken(*args):
+        raise error
+
+    monkeypatch.setattr(llm, "_text_settings", lambda: {"GIGACHAT_CREDENTIALS": "test-key"})
+    monkeypatch.setattr(llm, "_parse_text", broken)
+    target, _, fallback = resolve("Скучно, хочу интриги без жестокости")
+    assert fallback is True
+    assert "violence" in target.excluded_warnings
+
+
+def test_response_without_message_falls_back(monkeypatch):
+    """Раньше AttributeError из ответа без message давал 500 вместо фолбэка."""
+    fake_sdk(monkeypatch, None)
+
+    class NoMessage:
+        def __init__(self, **config):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            pass
+
+        async def achat(self, payload):
+            return SimpleNamespace(choices=[SimpleNamespace(message=None)])
+
+    monkeypatch.setattr(llm, "GigaChat", NoMessage)
+    assert resolve("Хочу подумать")[2] is True
+
+
 def test_four_second_deadline_cancels_operation(monkeypatch):
     cancelled = []
 

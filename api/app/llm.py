@@ -12,7 +12,7 @@ from typing import get_args
 import httpx
 from dotenv import dotenv_values
 from gigachat import GigaChat
-from gigachat.exceptions import GigaChatException, ResponseError
+from gigachat.exceptions import ResponseError
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from .catalog import Draft, Theme, WarningTag
@@ -279,6 +279,8 @@ async def resolve_text(text: str, client) -> tuple[TargetProfile, str, bool]:
             async with asyncio.timeout(TEXT_TIMEOUT):
                 parsed = await _parse_text(text, client)
             return _apply_constraints(parsed.target, constraints), parsed.understood_as.strip(), False
-        except (TimeoutError, httpx.HTTPError, GigaChatException, ValueError):
+        except Exception:
+            # Любой сбой SDK (в том числе неожиданный ответ без choices/message)
+            # должен давать фолбэк, а не 500. CancelledError сюда не попадает.
             pass
     return _fallback_text(text, constraints)

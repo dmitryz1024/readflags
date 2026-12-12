@@ -94,7 +94,7 @@ def _card(book: CatalogBook, target: TargetProfile, used: set[str]) -> BookCard:
         id=book.id, title=book.title, author=book.author,
         cover_url=str(book.cover_url) if book.cover_url else None,
         tags=reasons, summary=book.summary, why=_why(reasons),
-        where=search_links(book.title, book.author),
+        where=search_links(book.title, book.author), profile=book.profile,
     )
 
 

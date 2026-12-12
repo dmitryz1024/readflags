@@ -6,6 +6,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, EmailStr, Field, StrictBool, field_validator, model_validator
 
+from .catalog import EmotionalProfile
+
 
 class MoodId(str, Enum):
     comfort = "comfort"
@@ -77,6 +79,9 @@ class BookCard(BaseModel):
     summary: str = Field(min_length=300, max_length=500)
     why: str
     where: list[BookLink] = Field(min_length=2, max_length=3)
+    # Необязательное расширение: сигналы книги для генеративной обложки и флажков.
+    # Старые клиенты поле игнорируют, старые ответы без него остаются валидными.
+    profile: EmotionalProfile | None = None
 
 
 class Recommendation(BaseModel):

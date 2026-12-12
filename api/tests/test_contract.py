@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 
 from app.main import allowed_origins, app
 from app import llm
+from app.models import BookCard
 
 
 SESSION = {"session_id": str(uuid4())}
@@ -77,7 +78,12 @@ def test_recommendation_contract(client, choice):
     books = data["books"]
     assert len(books) == len({b["id"] for b in books}) == len({b["author"] for b in books}) == 3
     for book in books:
-        assert set(book) == {"id", "title", "author", "cover_url", "tags", "summary", "why", "where"}
+        assert set(book) == {"id", "title", "author", "cover_url", "tags", "summary", "why", "where", "profile"}
+        profile = book["profile"]
+        for scale in ("tone", "heaviness", "pace", "tension", "comfort", "depth", "complexity"):
+            assert profile[scale] in range(1, 6)
+        assert profile["ending"] in {"happy", "bittersweet", "open", "sad"}
+        assert isinstance(profile["warnings"], list) and 2 <= len(profile["themes"]) <= 4
         assert 2 <= len(book["tags"]) <= 3
         assert 300 <= len(book["summary"]) <= 500
         assert book["why"] and 2 <= len(book["where"]) <= 3
@@ -85,6 +91,18 @@ def test_recommendation_contract(client, choice):
             url = urlsplit(link["url"])
             assert link["name"] and url.scheme == "https" and url.netloc
             assert parse_qs(url.query)["q"] == [f"{book['title']} {book['author']}"]
+
+
+def test_profile_is_optional_and_matches_catalog(client, api_paths):
+    """profile — обратно совместимое расширение: карточка без него валидна."""
+    card = {"id": "x", "title": "Т", "author": "А", "cover_url": None, "tags": ["a", "b"],
+            "summary": "я" * 300, "why": "Потому что.",
+            "where": [{"name": "A", "url": "https://a"}, {"name": "B", "url": "https://b"}]}
+    assert BookCard.model_validate(card).profile is None
+    catalog = {book["id"]: book for book in json.loads(api_paths[0].read_text(encoding="utf-8"))}
+    books = client.post("/api/recommendations", json=SESSION | {"mood_id": "calm"}).json()["books"]
+    for book in books:
+        assert book["profile"] == catalog[book["id"]]["profile"]
 
 
 def test_demo_flow(client):

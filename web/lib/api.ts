@@ -1,4 +1,4 @@
-import { isMoods, isRecommendation, isStats } from "./api-responses";
+import { isMoods, isProfile, isRecommendation, isStats } from "./api-responses";
 import { mockApi } from "./mocks";
 
 export type MoodId = "comfort" | "unwind" | "intrigue" | "adventure" | "think" | "calm";
@@ -12,6 +12,24 @@ export type RecommendationInput =
   | { mood_id: MoodId; text?: null }
   | { mood_id?: null; text: string };
 
+export type Scale = 1 | 2 | 3 | 4 | 5;
+export type Ending = "happy" | "bittersweet" | "open" | "sad";
+export type WarningTag = "violence" | "profanity" | "death_of_loved_one" | "abuse" | "war";
+
+/** Сигналы книги: шкалы 1–5 и предупреждения. Из них собирается обложка с флажками. */
+export type BookProfile = {
+  tone: Scale;
+  heaviness: Scale;
+  pace: Scale;
+  tension: Scale;
+  comfort: Scale;
+  depth: Scale;
+  complexity: Scale;
+  ending: Ending;
+  warnings: WarningTag[];
+  themes: string[];
+};
+
 export type Book = {
   id: string;
   title: string;
@@ -21,6 +39,8 @@ export type Book = {
   summary: string;
   why: string;
   where: { name: string; url: string }[];
+  /** Необязательное поле: старый API его не присылает. */
+  profile?: BookProfile | null;
 };
 
 export type Recommendation = {
@@ -142,14 +162,19 @@ export async function trackEvent(type: EventType, request_id?: string): Promise<
   await request("/events", (sessionId) => mockApi.event(sessionId, type), { type, request_id });
 }
 
-export function getRecommendations(input: RecommendationInput): Promise<Recommendation> {
+export async function getRecommendations(input: RecommendationInput): Promise<Recommendation> {
   const body = typeof input.text === "string" ? { mood_id: null, text: input.text } : input;
-  return requestJson(
+  const recommendation = await requestJson(
     "/recommendations",
     (sessionId) => mockApi.recommendations(sessionId, body, `r_${createUuid()}`),
     isRecommendation,
     body,
   );
+  // Неизвестный формат профиля (например, новое предупреждение) — показываем обложку без флажков.
+  for (const book of recommendation.books) {
+    if (book.profile != null && !isProfile(book.profile)) book.profile = null;
+  }
+  return recommendation;
 }
 
 export async function sendFeedback(request_id: string, verdict: Verdict): Promise<void> {

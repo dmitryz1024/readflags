@@ -31,6 +31,11 @@ async def lifespan(app: FastAPI):
         yield
 
 
+def allowed_origins(value: str) -> list[str]:
+    """«http://a, http://b/» → два адреса: пробелы и слэш на конце ломали CORS."""
+    return [origin.strip().rstrip("/") for origin in value.split(",") if origin.strip()]
+
+
 app = FastAPI(
     title="Read Flags",
     description="Подбор книг по настроению и статистика чтения.",
@@ -39,7 +44,7 @@ app = FastAPI(
 )
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=os.getenv("FRONTEND_ORIGIN", "http://localhost:3000,http://127.0.0.1:3000").split(","),
+    allow_origins=allowed_origins(os.getenv("FRONTEND_ORIGIN", "http://localhost:3000,http://127.0.0.1:3000")),
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type"],
 )

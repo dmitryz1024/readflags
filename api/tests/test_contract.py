@@ -8,7 +8,7 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 
-from app.main import app
+from app.main import allowed_origins, app
 from app import llm
 
 
@@ -179,6 +179,30 @@ def test_stats_distinct_sessions_and_replaced_feedback(client):
         "visitors": 4, "recommendations": 3, "visitors_with_recommendation_pct": 50.0,
         "hit_rate_pct": 50.0, "subscribe_click_pct": 25.0, "waitlist": 1,
     }
+
+
+def test_rates_never_exceed_100_without_page_view(client):
+    """Подборка и клик из сессии без page_view (например, из /docs) не дают KR > 100 %."""
+    viewer, outsider = ({"session_id": str(uuid4())} for _ in range(2))
+    assert client.post("/api/events", json=viewer | {"type": "page_view"}).status_code == 204
+    for session in (viewer, outsider):
+        request_id = client.post("/api/recommendations", json=session | {"mood_id": "calm"}).json()["request_id"]
+        assert client.post("/api/events", json=session | {
+            "type": "subscribe_click", "request_id": request_id,
+        }).status_code == 204
+    stats = client.get("/api/stats").json()
+    assert stats["visitors"] == 1 and stats["recommendations"] == 2
+    assert stats["visitors_with_recommendation_pct"] == 100.0
+    assert stats["subscribe_click_pct"] == 100.0
+
+
+@pytest.mark.parametrize(("value", "expected"), [
+    ("http://a:3000", ["http://a:3000"]),
+    ("http://a:3000, http://b:3000/", ["http://a:3000", "http://b:3000"]),
+    (" http://a:3000 ,,", ["http://a:3000"]),
+])
+def test_allowed_origins_tolerates_spaces_and_slashes(value, expected):
+    assert allowed_origins(value) == expected
 
 
 def test_unknown_or_other_session_cannot_rate_or_link_events(client):

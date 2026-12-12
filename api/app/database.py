@@ -101,14 +101,19 @@ class Database:
 
     def stats(self) -> Stats:
         with self.connect() as db:
+            # Доли считаем только по сессиям с page_view: иначе запрос мимо главной
+            # (например, из /docs) поднимает KR выше 100 %.
             visitors, total, readers, voters, hits, clicks, emails = db.execute("""
+                WITH visitors AS (SELECT DISTINCT session_id FROM events WHERE type='page_view')
                 SELECT
-                    (SELECT count(DISTINCT session_id) FROM events WHERE type='page_view'),
+                    (SELECT count(*) FROM visitors),
                     (SELECT count(*) FROM recommendations),
-                    (SELECT count(DISTINCT session_id) FROM recommendations),
+                    (SELECT count(DISTINCT session_id) FROM recommendations
+                     WHERE session_id IN visitors),
                     (SELECT count(*) FROM feedback),
                     (SELECT count(*) FROM feedback WHERE verdict='hit'),
-                    (SELECT count(DISTINCT session_id) FROM events WHERE type='subscribe_click'),
+                    (SELECT count(DISTINCT session_id) FROM events
+                     WHERE type='subscribe_click' AND session_id IN visitors),
                     (SELECT count(*) FROM waitlist)
             """).fetchone()
 

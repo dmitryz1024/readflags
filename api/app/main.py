@@ -1,4 +1,5 @@
 import os
+import random
 from contextlib import asynccontextmanager
 from pathlib import Path
 from uuid import uuid4
@@ -43,6 +44,7 @@ app.add_middleware(
     allow_headers=["Content-Type"],
 )
 api = APIRouter(prefix="/api")
+RNG = random.Random()
 INVALID_INPUT = {422: {"model": InputError, "description": "Ошибка в данных запроса"}}
 
 
@@ -100,7 +102,7 @@ async def recommend(payload: RecommendationInput, request: Request) -> Recommend
     else:
         target, label, fallback = await resolve_text(payload.text, request.app.state.text_client)
     try:
-        books = recommend_books(catalog, target)
+        books = recommend_books(catalog, target, RNG)
     except InsufficientBooks:
         raise HTTPException(503, "Пока нет трёх проверенных книг под эти условия.") from None
     result = Recommendation(

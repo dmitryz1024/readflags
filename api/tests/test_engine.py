@@ -1,6 +1,7 @@
 """Регрессии фильтров, формулы и разнообразия авторов."""
 
 import json
+import random
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
@@ -95,3 +96,34 @@ def test_presets_with_catalog_as_isolated_verified_fixture(mood):
 def test_invalid_target_rejected(values):
     with pytest.raises(ValidationError):
         TargetProfile.model_validate(values)
+
+
+@pytest.mark.parametrize("mood", list(MoodId))
+def test_reasons_differ_between_cards(mood):
+    raw = json.loads((Path(__file__).parents[1] / "data" / "books.json").read_text(encoding="utf-8"))
+    books = [CatalogBook.model_validate(row) for row in raw]
+    for seed in range(20):
+        result = recommend_books(books, PRESETS[mood], random.Random(seed))
+        assert len({card.why for card in result}) == 3
+
+
+@pytest.mark.parametrize("mood", list(MoodId))
+def test_random_variety_keeps_filters_and_quality(mood):
+    raw = json.loads((Path(__file__).parents[1] / "data" / "books.json").read_text(encoding="utf-8"))
+    books = [CatalogBook.model_validate(row) for row in raw]
+    target = PRESETS[mood]
+    by_id = {book.id: book for book in books}
+    best = max(score_book(book, target) for book in books if book.id in
+               {card.id for card in recommend_books(books, target)})
+    selections = set()
+    for seed in range(30):
+        result = recommend_books(books, target, random.Random(seed))
+        selections.add(frozenset(card.id for card in result))
+        assert len({by_id[card.id].author for card in result}) == 3
+        for card in result:
+            book = by_id[card.id]
+            assert not set(book.profile.warnings) & set(target.excluded_warnings)
+            assert book.profile.ending not in target.excluded_endings
+            assert target.max_pages is None or book.pages <= target.max_pages
+            assert score_book(book, target) >= best - 4.0
+    assert len(selections) > 1

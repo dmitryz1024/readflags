@@ -96,7 +96,8 @@ async function request(path: string, mock: MockResponse, body?: object): Promise
     if (!baseUrl) throw new ApiError(0, defaultError);
 
     const url = new URL(`${baseUrl.replace(/\/+$/, "")}/api${path}`);
-    const signal = timeoutSignal(path === "/recommendations" ? 5_000 : 8_000);
+    // Сервер укладывается в 4 с бюджета GigaChat; запас нужен медленному ноутбуку и Wi-Fi на защите.
+    const signal = timeoutSignal(path === "/recommendations" ? 10_000 : 8_000);
     // До сверки с Дмитрием: session_id в строке GET, page_view без request_id, «Не попало» = miss.
     if (body) {
       response = await fetch(url, {
@@ -131,11 +132,6 @@ async function requestJson<T>(
   const value: unknown = await response.json();
   if (!valid(value)) throw new ApiError(502, defaultError);
   return value;
-}
-
-export async function getHealth(): Promise<unknown> {
-  const response = await request("/health", mockApi.health);
-  return response.json();
 }
 
 export function getMoods(): Promise<Mood[]> {

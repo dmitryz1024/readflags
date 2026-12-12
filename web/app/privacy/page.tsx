@@ -1,6 +1,7 @@
 import { useMocks } from "../../lib/api";
 
-const demoEmail = "support_redflags@gmail.com";
+// Домен .example зарезервирован: вымышленный адрес не совпадёт с чужим реальным ящиком.
+const demoEmail = "team@readflags.example";
 const contact = process.env.NEXT_PUBLIC_PRIVACY_EMAIL?.trim();
 
 export default function PrivacyPage() {

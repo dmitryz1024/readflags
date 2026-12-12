@@ -22,7 +22,7 @@ type Selection =
   | { status: "start" }
   | { status: "loading" }
   | { status: "result"; recommendation: Recommendation }
-  | { status: "error"; input: RecommendationInput };
+  | { status: "error"; input: RecommendationInput; message?: string };
 
 function BookCover({ title, url }: { title: string; url: string | null }) {
   const [unavailable, setUnavailable] = useState(false);
@@ -197,8 +197,10 @@ export default function Home() {
     try {
       const recommendation = await getRecommendations(input);
       setSelection({ status: "result", recommendation });
-    } catch {
-      setSelection({ status: "error", input });
+    } catch (error) {
+      // 503 означает «под эти условия нет трёх книг»: повтор не поможет, нужен другой запрос.
+      const message = error instanceof ApiError && error.status === 503 ? error.message : undefined;
+      setSelection({ status: "error", input, message });
     } finally {
       choosing.current = false;
     }
@@ -276,8 +278,10 @@ export default function Home() {
       )}
       {selection.status === "error" && (
         <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
-          <p id="recommendation-error" role="alert">{networkError}</p>
-          <button ref={retryButton} className="button" aria-describedby="recommendation-error" onClick={() => void recommend(selection.input)}>Повторить</button>
+          <p id="recommendation-error" role="alert">{selection.message ? `${selection.message} Попробуй другое настроение.` : networkError}</p>
+          {selection.message
+            ? <button ref={retryButton} className="button" aria-describedby="recommendation-error" onClick={reset}>Другое настроение</button>
+            : <button ref={retryButton} className="button" aria-describedby="recommendation-error" onClick={() => void recommend(selection.input)}>Повторить</button>}
         </div>
       )}
 

@@ -117,10 +117,6 @@ function percentage(part: number, total: number): number {
 }
 
 export const mockApi = {
-  health(): Response {
-    return jsonResponse({ status: "ok" });
-  },
-
   moods(): Response {
     return jsonResponse(moods);
   },

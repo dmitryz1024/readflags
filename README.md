@@ -6,3 +6,4 @@
 4. Для показа с телефона укажи IPv4 ноутбука в `READ_FLAGS_BIND_IP`, адрес `http://IP:8000` в `NEXT_PUBLIC_API_URL` и `http://IP:3000` в `FRONTEND_ORIGIN`. После изменений настроек повтори сборку. На ноутбуке тоже открывай `http://IP:3000`: адрес API зашит в сборку, и с `127.0.0.1:3000` браузер не пройдёт CORS. Несколько адресов в `FRONTEND_ORIGIN` пиши через запятую.
 5. Для демонстрации интерфейса с моками включи `NEXT_PUBLIC_USE_MOCKS=true` и пересобери фронтенд. Оценки приёмки хранятся в `api/data/eval.csv`. Новый прогон `python api/scripts/eval.py` пишет в `api/data/eval-run.csv`.
 6. Собери образы заранее, пока есть интернет: `docker compose build`. На защите хватит `docker compose up`. Шрифты лежат в пакетах `@fontsource`, сеть им не нужна.
+7. Дизайн-система — в [docs/DESIGN.md](docs/DESIGN.md), код-ревью перед защитой — в [docs/REVIEW.md](docs/REVIEW.md), скриншоты до и после — в [docs/screenshots](docs/screenshots).

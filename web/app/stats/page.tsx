@@ -101,7 +101,7 @@ export default function StatsPage() {
                   <dd className="goal-bar" style={{ "--fill": fill, "--goal": target / scale } as CSSProperties}>
                     <span className="goal-track" aria-hidden="true">
                       <span className="goal-fill" />
-                      <span className="goal-flag"><span>цель {target} %</span></span>
+                      <span className={target / scale > 0.6 ? "goal-flag flip" : "goal-flag"}><span>цель {target} %</span></span>
                     </span>
                     <span className="goal-scale" aria-hidden="true"><span>0</span><span>{scale} %</span></span>
                   </dd>

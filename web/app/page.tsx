@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { BookCard } from "../components/BookCard";
 import {
   ApiError,
   getMoods,
@@ -10,12 +11,14 @@ import {
   sendFeedback,
   trackEvent,
   type Mood,
+  type MoodId,
   type Recommendation,
   type RecommendationInput,
   type Verdict,
 } from "../lib/api";
+import { bindings, flagHeight } from "../lib/signals";
 
-const networkError = "Не получилось, попробуй ещё раз";
+const networkError = "Не получилось. Проверь связь и попробуй ещё раз.";
 const moodTextLimit = 300;
 
 type Selection =
@@ -23,19 +26,6 @@ type Selection =
   | { status: "loading" }
   | { status: "result"; recommendation: Recommendation }
   | { status: "error"; input: RecommendationInput; message?: string };
-
-function BookCover({ title, url }: { title: string; url: string | null }) {
-  const [unavailable, setUnavailable] = useState(false);
-  const initials = title.trim().split(/\s+/, 2).map((word) => word[0]).join("");
-
-  return (
-    <div className="grid h-24 w-17 place-items-center overflow-hidden rounded-md bg-violet-100 text-lg font-extrabold text-violet-900">
-      {url && !unavailable
-        ? <img src={url} alt="" className="h-full w-full object-cover" onError={() => setUnavailable(true)} />
-        : <span aria-hidden="true" className="uppercase">{initials}</span>}
-    </div>
-  );
-}
 
 function Subscription({ requestId }: { requestId: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -82,18 +72,21 @@ function Subscription({ requestId }: { requestId: string }) {
       <button className="button primary" type="button" aria-haspopup="dialog" onClick={open}>
         Подписка 99 ₽/мес
       </button>
-      <dialog ref={dialog} className="panel subscribe-dialog" aria-labelledby="subscribe-title">
-        <div className="flex items-start justify-between gap-3">
-          <h2 id="subscribe-title" className="text-xl font-extrabold">Подписка скоро запустится</h2>
-          <button className="button shrink-0" type="button" aria-label="Закрыть" onClick={() => dialog.current?.close()}>×</button>
+      <dialog ref={dialog} className="sheet-dialog" aria-labelledby="subscribe-title">
+        <span className="dialog-ribbon" aria-hidden="true" />
+        <div className="dialog-head">
+          <h2 id="subscribe-title">Подписка скоро запустится</h2>
+          <button className="button secondary icon" type="button" aria-label="Закрыть" onClick={() => dialog.current?.close()}>
+            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" strokeWidth="2" /></svg>
+          </button>
         </div>
-        <p ref={confirmation} tabIndex={-1} role="status" className={status === "done" ? "mt-4" : "sr-only"}>
-          {status === "done" ? "Готово, напишем" : ""}
+        <p ref={confirmation} tabIndex={-1} role="status" className={status === "done" ? "dialog-done" : "sr-only"}>
+          {status === "done" ? "Готово, напишем, когда запустимся." : ""}
         </p>
         {status !== "done" && (
-          <form onSubmit={submit} className="mt-3 grid gap-4">
+          <form onSubmit={submit} className="dialog-form">
             <p>Оставь почту, и первый месяц будет бесплатным.</p>
-            <label className="grid gap-1 font-semibold">
+            <label className="field-label">
               Почта
               <input
                 className="field"
@@ -108,15 +101,15 @@ function Subscription({ requestId }: { requestId: string }) {
                 }}
               />
             </label>
-            <div className="text-sm">
-              <label className="flex min-h-11 items-center gap-2">
-                <input id="waitlist-consent" className="size-4 shrink-0 accent-(--accent)" type="checkbox" required disabled={pending} checked={consent} onChange={(event) => setConsent(event.target.checked)} />
+            <div className="consent">
+              <label>
+                <input id="waitlist-consent" type="checkbox" required disabled={pending} checked={consent} onChange={(event) => setConsent(event.target.checked)} />
                 <span>Согласен на обработку персональных данных</span>
               </label>
-              <Link className="ml-6 underline" href="/privacy" target="_blank" rel="noopener">Политика обработки данных</Link>
+              <Link href="/privacy" target="_blank" rel="noopener">Политика обработки данных</Link>
             </div>
-            {status === "invalid-email" && <p role="alert">Проверь адрес электронной почты</p>}
-            {status === "error" && <p role="alert">{networkError}</p>}
+            {status === "invalid-email" && <p role="alert" className="error-text">Проверь адрес почты</p>}
+            {status === "error" && <p role="alert" className="error-text">{networkError}</p>}
             <button className="button primary" type="submit" disabled={!consent || !email || pending}>
               {pending ? "Отправляем…" : "Жду запуска"}
             </button>
@@ -127,11 +120,30 @@ function Subscription({ requestId }: { requestId: string }) {
   );
 }
 
+/** Состояние загрузки в стиле концепции: пустые книги, над ними по очереди встают флажки. */
+function LoadingShelf() {
+  return (
+    <div className="shelf-loading" aria-hidden="true">
+      {[0, 1, 2].map((book) => (
+        <div key={book} className="ghost" style={{ "--i": book } as CSSProperties}>
+          <div className="flags">
+            {[3, 1, 4, 2, 5].map((value, flag) => (
+              <span key={flag} className="flag" style={{ "--h": `${flagHeight(value)}px`, "--f": flag } as CSSProperties} />
+            ))}
+          </div>
+          <div className="ghost-cover" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export default function Home() {
   const [moods, setMoods] = useState<Mood[]>();
   const [moodsError, setMoodsError] = useState(false);
   const [text, setText] = useState("");
   const [selection, setSelection] = useState<Selection>({ status: "start" });
+  const [chosenMood, setChosenMood] = useState<MoodId>();
   const [verdict, setVerdict] = useState<Verdict>();
   const [feedbackPending, setFeedbackPending] = useState(false);
   const [feedbackError, setFeedbackError] = useState(false);
@@ -147,6 +159,7 @@ export default function Home() {
   const result = selection.status === "result" ? selection.recommendation : undefined;
   const controlsDisabled = pending || feedbackPending;
   const trimmedText = text.trim();
+  const covers = useMemo(() => (result ? bindings(result.books) : []), [result]);
 
   function trackVisit() {
     if (visit.current !== "idle") return;
@@ -178,8 +191,16 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    if (selection.status === "result") resultHeading.current?.focus();
+    if (selection.status === "result") resultHeading.current?.focus({ preventScroll: true });
     if (selection.status === "error") retryButton.current?.focus();
+    if (selection.status === "result" || selection.status === "loading") {
+      // Подборка ниже первого экрана: показываем её, а не оставляем пользователя у кнопок.
+      const anchor = document.getElementById("result");
+      if (anchor) {
+        const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        window.scrollTo({ top: anchor.getBoundingClientRect().top + window.scrollY - 16, behavior: reduce ? "auto" : "smooth" });
+      }
+    }
   }, [selection]);
 
   useEffect(() => {
@@ -191,6 +212,7 @@ export default function Home() {
 
     choosing.current = true;
     trackVisit();
+    setChosenMood(input.mood_id ?? undefined);
     setSelection({ status: "loading" });
     setVerdict(undefined);
     setFeedbackError(false);
@@ -208,7 +230,9 @@ export default function Home() {
 
   function reset() {
     setSelection({ status: "start" });
+    setChosenMood(undefined);
     setText("");
+    window.scrollTo({ top: 0 });
     start.current?.focus();
   }
 
@@ -231,118 +255,122 @@ export default function Home() {
 
   return (
     <>
-      <section className="panel mx-auto max-w-3xl p-5 sm:p-9" aria-labelledby="mood-title">
-        <h1 id="mood-title" ref={start} tabIndex={-1} className="max-w-[18ch] text-3xl leading-tight font-extrabold tracking-tight sm:text-5xl">
-          Какую книгу тебе сейчас хочется?
-        </h1>
+      <section className="chooser" aria-labelledby="mood-title">
+        <div className="chooser-book">
+          <h1 id="mood-title" ref={start} tabIndex={-1}>Какую книгу тебе сейчас хочется?</h1>
+          <p className="lede">Вытяни закладку с настроением. Мы подберём три книги и заранее покажем их сигналы: тон, темп, напряжение.</p>
+          <form className="free-text" onSubmit={(event) => {
+            event.preventDefault();
+            if (trimmedText) void recommend({ text: trimmedText });
+          }}>
+            <label htmlFor="mood-text">Или опиши своими словами</label>
+            <div className="free-text-row">
+              <input
+                id="mood-text"
+                className="field"
+                placeholder="Что-то светлое"
+                value={text}
+                disabled={controlsDisabled}
+                onChange={(event) => setText(Array.from(event.currentTarget.value).slice(0, moodTextLimit).join(""))}
+              />
+              <button className="button on-cloth" type="submit" disabled={!trimmedText || controlsDisabled}>Подобрать</button>
+            </div>
+          </form>
+        </div>
+
         {moods ? (
-          <div className="mt-6 grid gap-2.5 sm:grid-cols-3">
+          <div className="mood-flags" role="group" aria-label="Настроения">
             {moods.map((mood) => (
-              <button key={mood.id} className="button justify-start text-left text-sm" disabled={controlsDisabled} onClick={() => void recommend({ mood_id: mood.id })}>
-                {mood.label}
+              <button
+                key={mood.id}
+                className="mood-flag"
+                aria-pressed={chosenMood === mood.id}
+                disabled={controlsDisabled}
+                onClick={() => void recommend({ mood_id: mood.id })}
+              >
+                <span className="mood-flag-face">{mood.label}</span>
               </button>
             ))}
           </div>
         ) : moodsError ? (
-          <div className="mt-6 flex flex-wrap items-center gap-2">
-            <p role="alert">{networkError}</p>
-            <button className="button" disabled={controlsDisabled} onClick={() => void loadMoods()}>Повторить загрузку настроений</button>
+          <div className="mood-flags mood-flags-error">
+            <p role="alert">Не получилось загрузить настроения.</p>
+            <button className="button secondary" disabled={controlsDisabled} onClick={() => void loadMoods()}>Загрузить ещё раз</button>
           </div>
-        ) : <p role="status" className="mt-6 text-sm text-(--muted)">Загружаем настроения…</p>}
-        <form className="mt-6" onSubmit={(event) => {
-          event.preventDefault();
-          if (trimmedText) void recommend({ text: trimmedText });
-        }}>
-          <label htmlFor="mood-text" className="mb-2 block text-sm font-bold">Или опиши своими словами</label>
-          <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
-            <input
-              id="mood-text"
-              className="field"
-              placeholder="Хочу что-то светлое"
-              value={text}
-              disabled={controlsDisabled}
-              onChange={(event) => setText(Array.from(event.currentTarget.value).slice(0, moodTextLimit).join(""))}
-            />
-            <button className="button primary" type="submit" disabled={!trimmedText || controlsDisabled}>Подобрать</button>
+        ) : (
+          <div className="mood-flags">
+            <p role="status" className="muted">Достаём закладки…</p>
           </div>
-        </form>
+        )}
       </section>
 
-      <p role="status" className={pending ? "mt-8 font-bold" : "sr-only"}>
-        {pending ? "Подбираем книги под твоё настроение" : ""}
-      </p>
-      {pending && (
-        <div className="mt-4 grid gap-4 md:grid-cols-3" aria-hidden="true">
-          {[1, 2, 3].map((number) => <div key={number} className="panel h-48 bg-violet-50 motion-safe:animate-pulse" />)}
-        </div>
-      )}
-      {selection.status === "error" && (
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
-          <p id="recommendation-error" role="alert">{selection.message ? `${selection.message} Попробуй другое настроение.` : networkError}</p>
-          {selection.message
-            ? <button ref={retryButton} className="button" aria-describedby="recommendation-error" onClick={reset}>Другое настроение</button>
-            : <button ref={retryButton} className="button" aria-describedby="recommendation-error" onClick={() => void recommend(selection.input)}>Повторить</button>}
-        </div>
-      )}
+      <div id="result" className="result-anchor">
+        <p role="status" className={pending ? "loading-caption" : "sr-only"}>
+          {pending ? "Подбираем книги и расставляем флажки" : ""}
+        </p>
+        {pending && <LoadingShelf />}
 
-      {result && (
-        <section className="mt-8" aria-labelledby="result-title">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <div className="min-w-0">
-              <h2 id="result-title" ref={resultHeading} tabIndex={-1} className="text-2xl font-extrabold">Твоя подборка</h2>
-              <p className="mt-1 text-sm wrap-break-word text-(--muted)">Поняли так: {result.understood_as}</p>
-            </div>
-            <button className="button" onClick={reset} disabled={feedbackPending}>Другое настроение</button>
+        {selection.status === "error" && (
+          <div className="notice">
+            <p id="recommendation-error" role="alert">{selection.message ? `${selection.message} Попробуй другое настроение.` : networkError}</p>
+            {selection.message
+              ? <button ref={retryButton} className="button secondary" aria-describedby="recommendation-error" onClick={reset}>Другое настроение</button>
+              : <button ref={retryButton} className="button secondary" aria-describedby="recommendation-error" onClick={() => void recommend(selection.input)}>Повторить</button>}
           </div>
-          <div className="grid gap-4 md:grid-cols-3">
-            {result.books.map((book) => (
-              <article key={book.id} className="panel flex min-w-0 flex-col gap-3 p-5 wrap-anywhere">
-                <BookCover title={book.title} url={book.cover_url} />
-                <div>
-                  <h3 className="text-lg font-extrabold wrap-break-word">{book.title}</h3>
-                  <p className="text-sm text-(--muted)">{book.author}</p>
-                </div>
-                <ul className="flex flex-wrap gap-1.5">
-                  {book.tags.map((tag) => <li key={tag} className="rounded-full bg-violet-50 px-2.5 py-1 text-xs text-violet-900">{tag}</li>)}
-                </ul>
-                <p className="text-sm leading-relaxed">{book.summary}</p>
-                <p className="text-sm"><strong>Почему подойдёт:</strong> {book.why}</p>
-                <div className="mt-auto pt-2">
-                  <p className="mb-1.5 text-sm font-bold">Где взять</p>
-                  <div className="flex flex-wrap gap-2">
-                    {book.where.map((place) => (
-                      <a key={place.url} className="button text-sm" href={place.url} target="_blank" rel="noopener noreferrer" onClick={() => void trackEvent("where_click", result.request_id).catch(() => undefined)}>{place.name}</a>
-                    ))}
-                  </div>
-                </div>
-              </article>
-            ))}
-          </div>
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <div className="panel p-5">
-              <p ref={feedbackStatus} tabIndex={-1} role="status" className={verdict || feedbackPending ? "font-extrabold" : "sr-only"}>
-                {verdict ? "Спасибо!" : feedbackPending ? "Отправляем оценку…" : ""}
+        )}
+
+        {result && (
+          <section className="results" aria-labelledby="result-title">
+            <header className="results-head">
+              <div>
+                <h2 id="result-title" ref={resultHeading} tabIndex={-1}>Три книги под настроение</h2>
+                <p className="understood">Поняли так: {result.understood_as}</p>
+              </div>
+              <p className="legend">
+                <span className="legend-flags" aria-hidden="true"><i /><i /><i /><i className="red" /></span>
+                Флажки над обложкой — сигналы книги: чем выше, тем сильнее. Красный — повод насторожиться.
               </p>
-              {verdict ? (
-                verdict === "miss" && <button className="button mt-3" onClick={reset}>Попробовать другое настроение</button>
-              ) : (
-                <>
-                  <h3 className="mb-3 font-extrabold">Попали в настроение?</h3>
-                  {feedbackError && <p role="alert" className="mb-2">{networkError}</p>}
-                  <div className="flex flex-wrap gap-2">
-                    <button className="button" disabled={feedbackPending} onClick={() => void rate("hit")}>Попало</button>
-                    <button className="button" disabled={feedbackPending} onClick={() => void rate("miss")}>Не попало</button>
-                  </div>
-                </>
-              )}
+            </header>
+
+            <div className="shelf">
+              {result.books.map((book, index) => (
+                <BookCard
+                  key={book.id}
+                  book={book}
+                  binding={covers[index]}
+                  index={index}
+                  onWhereClick={() => void trackEvent("where_click", result.request_id).catch(() => undefined)}
+                />
+              ))}
             </div>
-            <div className="panel p-5">
-              <h3 className="mb-3 font-extrabold">Безлимит подборок и личная полка</h3>
-              <Subscription key={result.request_id} requestId={result.request_id} />
+
+            <div className="after-shelf">
+              <div className="feedback">
+                <p ref={feedbackStatus} tabIndex={-1} role="status" className={verdict || feedbackPending ? "feedback-status" : "sr-only"}>
+                  {verdict ? "Спасибо!" : feedbackPending ? "Отправляем оценку…" : ""}
+                </p>
+                {verdict ? (
+                  verdict === "miss" && <button className="button secondary" onClick={reset}>Попробовать другое настроение</button>
+                ) : (
+                  <>
+                    <h3>Попали в настроение?</h3>
+                    {feedbackError && <p role="alert" className="error-text">{networkError}</p>}
+                    <div className="button-row">
+                      <button className="button secondary" disabled={feedbackPending} onClick={() => void rate("hit")}>Попало</button>
+                      <button className="button secondary" disabled={feedbackPending} onClick={() => void rate("miss")}>Не попало</button>
+                    </div>
+                  </>
+                )}
+              </div>
+              <div className="offer">
+                <h3>Безлимит подборок и личная полка</h3>
+                <Subscription key={result.request_id} requestId={result.request_id} />
+              </div>
+              <button className="button link" onClick={reset} disabled={feedbackPending}>Другое настроение</button>
             </div>
-          </div>
-        </section>
-      )}
+          </section>
+        )}
+      </div>
     </>
   );
 }
